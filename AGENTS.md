@@ -58,6 +58,8 @@ Write a failing unit test before a fix or feature.
 
 ## Pull requests
 
+- Where possible, split changes into small PRs that build on each other. Aim for under 300 changed lines each, with a maximum of 500.
+- When reviewing, if a problem already exists on `main`, fix it in a separate PR rather than the current one.
 - PR titles must follow [Conventional Commits](https://www.conventionalcommits.org/), as they decide the next release version.
 - Keep commit messages to one summary line in the same format, unless important context would be lost.
 - When behaviour changes, update `README.md` and `examples/`, run `make generate`, and commit the updated `docs/`. CI fails if the docs are out of date.
