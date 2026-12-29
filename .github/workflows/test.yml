@@ -74,8 +74,6 @@ jobs:
           - '1.4.*'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2 # Needed to compare with the target branch.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
@@ -85,8 +83,7 @@ jobs:
           terraform_version: ${{ matrix.terraform }}
           terraform_wrapper: false
       - run: go mod download
-      # main requires these checks to report, so skip README-only changes here, not with paths-ignore.
       - env:
           TF_ACC: "1"
-        run: git diff --quiet HEAD^1 HEAD -- ':!README.md' || go test -v -cover ./internal/provider/
+        run: go test -v -cover ./internal/provider/
         timeout-minutes: 10
