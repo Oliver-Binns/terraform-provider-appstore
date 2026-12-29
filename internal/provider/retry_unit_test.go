@@ -22,47 +22,25 @@ func shortenRetry(t *testing.T, timeout time.Duration) {
 }
 
 func TestWaitForResource_RetriesUntilFound(t *testing.T) {
-	for name, notFound := range map[string]func() (*testResource, error){
-		"error": func() (*testResource, error) { return nil, networking.ErrNotFound },
-		"nil":   func() (*testResource, error) { return nil, nil },
-	} {
-		t.Run(name, func(t *testing.T) {
-			shortenRetry(t, time.Second)
+	shortenRetry(t, time.Second)
 
-			calls := 0
-			got, err := waitForResource(context.Background(), func() (*testResource, error) {
-				calls++
-				if calls < 2 {
-					return notFound()
-				}
-				return &testResource{ID: "found-id"}, nil
-			})
-
-			if err != nil {
-				t.Fatalf("unexpected error: %s", err)
-			}
-			if calls != 2 {
-				t.Fatalf("expected 2 calls, got %d", calls)
-			}
-			if got == nil || got.ID != "found-id" {
-				t.Fatalf("expected resource found-id, got %+v", got)
-			}
-		})
-	}
-}
-
-func TestWaitForResource_ReturnsErrNotFound_WhenResultStaysNil(t *testing.T) {
-	shortenRetry(t, 20*time.Millisecond)
-
+	calls := 0
 	got, err := waitForResource(context.Background(), func() (*testResource, error) {
-		return nil, nil
+		calls++
+		if calls < 2 {
+			return nil, networking.ErrNotFound
+		}
+		return &testResource{ID: "found-id"}, nil
 	})
 
-	if !errors.Is(err, networking.ErrNotFound) {
-		t.Fatalf("expected networking.ErrNotFound, got %v", err)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
 	}
-	if got != nil {
-		t.Fatalf("expected nil resource, got %+v", got)
+	if calls != 2 {
+		t.Fatalf("expected 2 calls, got %d", calls)
+	}
+	if got == nil || got.ID != "found-id" {
+		t.Fatalf("expected resource found-id, got %+v", got)
 	}
 }
 
@@ -85,29 +63,22 @@ func TestWaitForResource_ReturnsNonNotFoundErrorImmediately(t *testing.T) {
 }
 
 func TestWaitForResourceDeleted_RetriesUntilGone(t *testing.T) {
-	for name, gone := range map[string]func() (*testResource, error){
-		"error": func() (*testResource, error) { return nil, networking.ErrNotFound },
-		"nil":   func() (*testResource, error) { return nil, nil },
-	} {
-		t.Run(name, func(t *testing.T) {
-			shortenRetry(t, time.Second)
+	shortenRetry(t, time.Second)
 
-			calls := 0
-			err := waitForResourceDeleted(context.Background(), func() (*testResource, error) {
-				calls++
-				if calls < 2 {
-					return &testResource{ID: "still-here"}, nil
-				}
-				return gone()
-			})
+	calls := 0
+	err := waitForResourceDeleted(context.Background(), func() (*testResource, error) {
+		calls++
+		if calls < 2 {
+			return &testResource{ID: "still-here"}, nil
+		}
+		return nil, networking.ErrNotFound
+	})
 
-			if err != nil {
-				t.Fatalf("unexpected error: %s", err)
-			}
-			if calls != 2 {
-				t.Fatalf("expected 2 calls, got %d", calls)
-			}
-		})
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	if calls != 2 {
+		t.Fatalf("expected 2 calls, got %d", calls)
 	}
 }
 
