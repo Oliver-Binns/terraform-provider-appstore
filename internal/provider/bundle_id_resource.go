@@ -198,17 +198,17 @@ func (r *BundleIDResource) Create(ctx context.Context, req resource.CreateReques
 	tflog.Trace(ctx, "created a new bundle ID")
 
 	// Wait for eventual consistency before the implicit post-apply refresh reads this back.
-	created := bundleID
-	bundleID, err = waitForResource(ctx, func() (*bundleids.BundleID, error) {
-		return r.client.GetBundleID(ctx, created.ID)
+	visible, err := waitForResource(ctx, func() (*bundleids.BundleID, error) {
+		return r.client.GetBundleID(ctx, bundleID.ID)
 	})
 	if err != nil {
-		// Still save what was created so Terraform tracks it (as tainted) instead of
-		// trying to create it again and getting a 409 for the reused identifier.
-		r.populateState(&data, created)
-		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Bundle ID was created but did not become visible in time: %s", err))
-		return
+		// A warning, as an error would taint the bundle ID and the next apply would delete and recreate it.
+		resp.Diagnostics.AddWarning(
+			"Bundle ID Not Confirmed",
+			fmt.Sprintf("The bundle ID was created, but reading it back failed: %s. Run terraform plan to check it.", err),
+		)
+	} else {
+		bundleID = visible
 	}
 
 	r.populateState(&data, bundleID)

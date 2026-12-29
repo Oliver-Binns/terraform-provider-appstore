@@ -214,48 +214,51 @@ func TestBundleIDResource_Create_WaitsUntilBundleIDVisibleBeforeReturning(t *tes
 	}
 }
 
-func TestBundleIDResource_Create_ErrorsWhenBundleIDNeverBecomesVisible(t *testing.T) {
-	r := &BundleIDResource{
-		client: &mockBundleIDClient{
-			createBundleIDFn: func(ctx context.Context, bundleID bundleids.BundleID) (*bundleids.BundleID, error) {
-				return &bundleids.BundleID{ID: "bundle-uuid"}, nil
-			},
-			getBundleIDFn: func(ctx context.Context, id string) (*bundleids.BundleID, error) {
-				return nil, networking.ErrNotFound
-			},
-		},
-	}
+func TestBundleIDResource_Create_WarnsAndKeepsStateWhenVisibilityCheckFails(t *testing.T) {
+	for name, getErr := range map[string]error{
+		"never visible":   networking.ErrNotFound,
+		"temporary error": errors.New("unexpected status code: 500"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			shortenRetry(t, 20*time.Millisecond)
 
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = 20 * time.Millisecond
-	apiLookupRetryPollInterval = 5 * time.Millisecond
+			r := &BundleIDResource{
+				client: &mockBundleIDClient{
+					createBundleIDFn: func(ctx context.Context, bundleID bundleids.BundleID) (*bundleids.BundleID, error) {
+						bundleID.ID = "bundle-uuid"
+						return &bundleID, nil
+					},
+					getBundleIDFn: func(ctx context.Context, id string) (*bundleids.BundleID, error) {
+						return nil, getErr
+					},
+				},
+			}
 
-	s := bundleIDResourceSchema()
-	planVal := bundleIDPlanVal(s)
+			s := bundleIDResourceSchema()
+			planVal := bundleIDPlanVal(s)
+			resp := &resource.CreateResponse{State: tfsdk.State{Schema: s, Raw: planVal}}
 
-	req := resource.CreateRequest{
-		Plan: tfsdk.Plan{Schema: s, Raw: planVal},
-	}
-	resp := &resource.CreateResponse{
-		State: tfsdk.State{Schema: s, Raw: planVal},
-	}
+			r.Create(context.Background(), resource.CreateRequest{
+				Plan: tfsdk.Plan{Schema: s, Raw: planVal},
+			}, resp)
 
-	r.Create(context.Background(), req, resp)
+			// An error would taint the bundle ID, so the next apply would delete and recreate it.
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("expected no error, got: %v", resp.Diagnostics)
+			}
+			if resp.Diagnostics.WarningsCount() != 1 {
+				t.Fatalf("expected one warning, got: %v", resp.Diagnostics)
+			}
 
-	if !resp.Diagnostics.HasError() {
-		t.Fatal("expected error diagnostic, got none")
-	}
-
-	// The created bundle ID must still be tracked, or the next apply recreates it and gets a 409.
-	var state BundleIDResourceModel
-	resp.Diagnostics.Append(resp.State.Get(context.Background(), &state)...)
-	if got := state.ID.ValueString(); got != "bundle-uuid" {
-		t.Fatalf("expected state id %q after visibility timeout, got %q", "bundle-uuid", got)
+			var state BundleIDResourceModel
+			resp.Diagnostics.Append(resp.State.Get(context.Background(), &state)...)
+			if got := state.ID.ValueString(); got != "bundle-uuid" {
+				t.Fatalf("expected state id %q, got %q", "bundle-uuid", got)
+			}
+			if got := state.Name.ValueString(); got != "My App" {
+				t.Fatalf("expected state name %q, got %q", "My App", got)
+			}
+		})
 	}
 }
 
