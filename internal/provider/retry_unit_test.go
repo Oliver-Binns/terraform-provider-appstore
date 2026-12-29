@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/oliver-binns/appstore-go/networking"
 )
 
@@ -67,15 +68,19 @@ func TestWaitForResource_ReturnsErrNotFound_WhenRetriesExhausted(t *testing.T) {
 	}
 }
 
-func TestWaitForResource_ReturnsNilNil_WhenNilResultNeverFound(t *testing.T) {
+func TestWaitForResource_ReturnsTimeoutError_WhenNoNotFoundErrorSeen(t *testing.T) {
 	shortenRetry(t, 20*time.Millisecond)
 
 	got, err := waitForResource(context.Background(), func() (*testResource, error) {
 		return nil, nil
 	})
 
-	if err != nil || got != nil {
-		t.Fatalf("expected nil, nil; got %+v, %v", got, err)
+	var timeoutErr *retry.TimeoutError
+	if !errors.As(err, &timeoutErr) {
+		t.Fatalf("expected a timeout error, got %v", err)
+	}
+	if got != nil {
+		t.Fatalf("expected nil resource, got %+v", got)
 	}
 }
 
