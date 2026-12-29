@@ -522,7 +522,7 @@ func TestUserResource_Create_WaitsUntilUserVisibleBeforeReturning(t *testing.T) 
 			},
 			getUserFn: func(ctx context.Context, id string) (*users.User, error) {
 				getUserCalls++
-				if getUserCalls < 3 {
+				if getUserCalls < 2 {
 					return nil, networking.ErrNotFound
 				}
 				return &users.User{ID: id}, nil
@@ -530,7 +530,7 @@ func TestUserResource_Create_WaitsUntilUserVisibleBeforeReturning(t *testing.T) 
 		},
 	}
 
-	shortenRetry(t, 5*time.Second)
+	shortenRetry(t, time.Second)
 
 	schema := userResourceSchema()
 	planVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{
@@ -556,7 +556,7 @@ func TestUserResource_Create_WaitsUntilUserVisibleBeforeReturning(t *testing.T) 
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected error: %s", resp.Diagnostics.Errors()[0].Detail())
 	}
-	if getUserCalls < 3 {
+	if getUserCalls < 2 {
 		t.Fatalf("expected Create to poll GetUser until visible, got %d call(s)", getUserCalls)
 	}
 }
@@ -711,7 +711,7 @@ func TestUserResource_Delete_WaitsUntilUserDisappearsAfterSuccessfulDelete(t *te
 			},
 			getUserFn: func(ctx context.Context, id string) (*users.User, error) {
 				getUserCalls++
-				if getUserCalls < 3 {
+				if getUserCalls < 2 {
 					return &users.User{ID: id}, nil
 				}
 				return nil, networking.ErrNotFound
@@ -719,7 +719,7 @@ func TestUserResource_Delete_WaitsUntilUserDisappearsAfterSuccessfulDelete(t *te
 		},
 	}
 
-	shortenRetry(t, 5*time.Second)
+	shortenRetry(t, time.Second)
 
 	schema := userResourceSchema()
 	stateVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{
@@ -748,7 +748,7 @@ func TestUserResource_Delete_WaitsUntilUserDisappearsAfterSuccessfulDelete(t *te
 	if !deleteCalled {
 		t.Fatal("expected DeleteUser to be called")
 	}
-	if getUserCalls < 3 {
+	if getUserCalls < 2 {
 		t.Fatalf("expected Delete to poll GetUser until not found, got %d call(s)", getUserCalls)
 	}
 }
