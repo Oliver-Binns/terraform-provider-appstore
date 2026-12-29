@@ -39,7 +39,7 @@ go test ./internal/provider/ -run TestUserResource_Update_SetsVisibleAppsNullWhe
 ## Code conventions
 
 - **Adding a resource:** follow an existing `*_resource.go` file and register it in `Resources()` in `provider.go`. Give it a small client interface so tests can replace the API.
-- **Saving API responses:** use the resource's `populateState` rather than setting fields one by one.
+- **Saving API responses:** use the resource's `populateState` rather than setting fields one by one. If a response may omit fields, save the plan instead, as the bundle ID `Update` does.
 - **Checking configuration:** put checks in `ValidateConfig`, not `Create` or `Update`. Skip values that are not known yet.
 - **Waiting for the API:** changes can take a few seconds to appear. Use `waitForResource` after creating and `waitForResourceDeleted` after deleting. Do not use `time.Sleep`, and do not retry in `Read` or `ModifyPlan`, where a missing resource must be noticed straight away.
 
@@ -48,6 +48,7 @@ go test ./internal/provider/ -run TestUserResource_Update_SetsVisibleAppsNullWhe
 - Users cannot be changed until they accept their invitation, so `ModifyPlan` replaces them instead.
 - Accepting an invitation gives a user a new ID, so `Read` falls back to finding them by email.
 - Devices cannot be deleted. Destroying one only disables it.
+- Every new bundle ID is stored as `UNIVERSAL`, so `platform` is read-only.
 
 ## Testing
 
