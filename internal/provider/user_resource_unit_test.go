@@ -522,7 +522,7 @@ func TestUserResource_Create_WaitsUntilUserVisibleBeforeReturning(t *testing.T) 
 			},
 			getUserFn: func(ctx context.Context, id string) (*users.User, error) {
 				getUserCalls++
-				if getUserCalls < 3 {
+				if getUserCalls < 2 {
 					return nil, networking.ErrNotFound
 				}
 				return &users.User{ID: id}, nil
@@ -530,14 +530,7 @@ func TestUserResource_Create_WaitsUntilUserVisibleBeforeReturning(t *testing.T) 
 		},
 	}
 
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = time.Second
-	apiLookupRetryPollInterval = 10 * time.Millisecond
+	shortenRetry(t, 5*time.Second)
 
 	schema := userResourceSchema()
 	planVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{
@@ -563,7 +556,7 @@ func TestUserResource_Create_WaitsUntilUserVisibleBeforeReturning(t *testing.T) 
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected error: %s", resp.Diagnostics.Errors()[0].Detail())
 	}
-	if getUserCalls < 3 {
+	if getUserCalls < 2 {
 		t.Fatalf("expected Create to poll GetUser until visible, got %d call(s)", getUserCalls)
 	}
 }
@@ -580,14 +573,7 @@ func TestUserResource_Create_ErrorsWhenUserNeverBecomesVisible(t *testing.T) {
 		},
 	}
 
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = 20 * time.Millisecond
-	apiLookupRetryPollInterval = 5 * time.Millisecond
+	shortenRetry(t, 20*time.Millisecond)
 
 	schema := userResourceSchema()
 	planVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{
@@ -725,7 +711,7 @@ func TestUserResource_Delete_WaitsUntilUserDisappearsAfterSuccessfulDelete(t *te
 			},
 			getUserFn: func(ctx context.Context, id string) (*users.User, error) {
 				getUserCalls++
-				if getUserCalls < 3 {
+				if getUserCalls < 2 {
 					return &users.User{ID: id}, nil
 				}
 				return nil, networking.ErrNotFound
@@ -733,16 +719,7 @@ func TestUserResource_Delete_WaitsUntilUserDisappearsAfterSuccessfulDelete(t *te
 		},
 	}
 
-	// Use a short poll interval in the test so it runs quickly, while still
-	// exercising the real retry loop made by Delete().
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = time.Second
-	apiLookupRetryPollInterval = 10 * time.Millisecond
+	shortenRetry(t, 5*time.Second)
 
 	schema := userResourceSchema()
 	stateVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{
@@ -771,7 +748,7 @@ func TestUserResource_Delete_WaitsUntilUserDisappearsAfterSuccessfulDelete(t *te
 	if !deleteCalled {
 		t.Fatal("expected DeleteUser to be called")
 	}
-	if getUserCalls < 3 {
+	if getUserCalls < 2 {
 		t.Fatalf("expected Delete to poll GetUser until not found, got %d call(s)", getUserCalls)
 	}
 }
@@ -788,14 +765,7 @@ func TestUserResource_Delete_ErrorsWhenUserNeverDisappears(t *testing.T) {
 		},
 	}
 
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = 20 * time.Millisecond
-	apiLookupRetryPollInterval = 5 * time.Millisecond
+	shortenRetry(t, 20*time.Millisecond)
 
 	schema := userResourceSchema()
 	stateVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{

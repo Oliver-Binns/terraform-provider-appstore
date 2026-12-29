@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/oliver-binns/appstore-go/networking"
 )
 
@@ -17,70 +16,31 @@ type testResource struct{ ID string }
 
 func shortenRetry(t *testing.T, timeout time.Duration) {
 	t.Helper()
-	origTimeout, origPoll := apiLookupRetryTimeout, apiLookupRetryPollInterval
-	t.Cleanup(func() { apiLookupRetryTimeout, apiLookupRetryPollInterval = origTimeout, origPoll })
+	original := apiLookupRetryTimeout
+	t.Cleanup(func() { apiLookupRetryTimeout = original })
 	apiLookupRetryTimeout = timeout
-	apiLookupRetryPollInterval = 10 * time.Millisecond
 }
 
 func TestWaitForResource_RetriesUntilFound(t *testing.T) {
-	for name, notFound := range map[string]func() (*testResource, error){
-		"error": func() (*testResource, error) { return nil, networking.ErrNotFound },
-		"nil":   func() (*testResource, error) { return nil, nil },
-	} {
-		t.Run(name, func(t *testing.T) {
-			shortenRetry(t, time.Second)
+	shortenRetry(t, 5*time.Second)
 
-			calls := 0
-			got, err := waitForResource(context.Background(), func() (*testResource, error) {
-				calls++
-				if calls < 3 {
-					return notFound()
-				}
-				return &testResource{ID: "found-id"}, nil
-			})
-
-			if err != nil {
-				t.Fatalf("unexpected error: %s", err)
-			}
-			if calls != 3 {
-				t.Fatalf("expected 3 calls, got %d", calls)
-			}
-			if got == nil || got.ID != "found-id" {
-				t.Fatalf("expected resource found-id, got %+v", got)
-			}
-		})
-	}
-}
-
-func TestWaitForResource_ReturnsErrNotFound_WhenRetriesExhausted(t *testing.T) {
-	shortenRetry(t, 20*time.Millisecond)
-
+	calls := 0
 	got, err := waitForResource(context.Background(), func() (*testResource, error) {
-		return nil, networking.ErrNotFound
+		calls++
+		if calls < 2 {
+			return nil, networking.ErrNotFound
+		}
+		return &testResource{ID: "found-id"}, nil
 	})
 
-	if !errors.Is(err, networking.ErrNotFound) {
-		t.Fatalf("expected networking.ErrNotFound, got %v", err)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
 	}
-	if got != nil {
-		t.Fatalf("expected nil resource, got %+v", got)
+	if calls != 2 {
+		t.Fatalf("expected 2 calls, got %d", calls)
 	}
-}
-
-func TestWaitForResource_ReturnsTimeoutError_WhenNoNotFoundErrorSeen(t *testing.T) {
-	shortenRetry(t, 20*time.Millisecond)
-
-	got, err := waitForResource(context.Background(), func() (*testResource, error) {
-		return nil, nil
-	})
-
-	var timeoutErr *retry.TimeoutError
-	if !errors.As(err, &timeoutErr) {
-		t.Fatalf("expected a timeout error, got %v", err)
-	}
-	if got != nil {
-		t.Fatalf("expected nil resource, got %+v", got)
+	if got == nil || got.ID != "found-id" {
+		t.Fatalf("expected resource found-id, got %+v", got)
 	}
 }
 
@@ -99,5 +59,69 @@ func TestWaitForResource_ReturnsNonNotFoundErrorImmediately(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatalf("expected exactly 1 call, got %d", calls)
+	}
+}
+
+func TestWaitForResourceDeleted_RetriesUntilGone(t *testing.T) {
+	shortenRetry(t, 5*time.Second)
+
+	calls := 0
+	err := waitForResourceDeleted(context.Background(), func() (*testResource, error) {
+		calls++
+		if calls < 2 {
+			return &testResource{ID: "still-here"}, nil
+		}
+		return nil, networking.ErrNotFound
+	})
+
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	if calls != 2 {
+		t.Fatalf("expected 2 calls, got %d", calls)
+	}
+}
+
+func TestWaitForResourceDeleted_ReturnsNonNotFoundErrorImmediately(t *testing.T) {
+	shortenRetry(t, time.Minute) // would hang if not returned immediately
+
+	calls := 0
+	wantErr := errors.New("API unavailable")
+	err := waitForResourceDeleted(context.Background(), func() (*testResource, error) {
+		calls++
+		return nil, wantErr
+	})
+
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("expected %v, got %v", wantErr, err)
+	}
+	if calls != 1 {
+		t.Fatalf("expected exactly 1 call, got %d", calls)
+	}
+}
+
+func TestWaitForResource_ReturnsContextError_WhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	_, err := waitForResource(ctx, func() (*testResource, error) {
+		cancel()
+		return nil, networking.ErrNotFound
+	})
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
+
+func TestWaitForResourceDeleted_ReturnsContextError_WhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	err := waitForResourceDeleted(ctx, func() (*testResource, error) {
+		cancel()
+		return &testResource{ID: "still-here"}, nil
+	})
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }

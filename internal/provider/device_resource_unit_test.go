@@ -283,12 +283,9 @@ func TestDeviceResource_ImportState_ByUDID(t *testing.T) {
 	}
 }
 
-func runDeviceCreateWithGet(t *testing.T, getFn func(ctx context.Context, id string) (*devices.Device, error)) (*resource.CreateResponse, DeviceResourceModel) {
+func runDeviceCreateWithGet(t *testing.T, timeout time.Duration, getFn func(ctx context.Context, id string) (*devices.Device, error)) (*resource.CreateResponse, DeviceResourceModel) {
 	t.Helper()
-	origTimeout, origPoll := apiLookupRetryTimeout, apiLookupRetryPollInterval
-	t.Cleanup(func() { apiLookupRetryTimeout, apiLookupRetryPollInterval = origTimeout, origPoll })
-	apiLookupRetryTimeout = time.Second
-	apiLookupRetryPollInterval = 10 * time.Millisecond
+	shortenRetry(t, timeout)
 
 	r := &DeviceResource{client: &mockDeviceClient{
 		registerDeviceFn: func(ctx context.Context, device devices.Device) (*devices.Device, error) {
@@ -308,9 +305,9 @@ func runDeviceCreateWithGet(t *testing.T, getFn func(ctx context.Context, id str
 
 func TestDeviceResource_Create_WaitsUntilDeviceVisibleBeforeReturning(t *testing.T) {
 	calls := 0
-	resp, data := runDeviceCreateWithGet(t, func(ctx context.Context, id string) (*devices.Device, error) {
+	resp, data := runDeviceCreateWithGet(t, 5*time.Second, func(ctx context.Context, id string) (*devices.Device, error) {
 		calls++
-		if calls < 3 {
+		if calls < 2 {
 			return nil, networking.ErrNotFound
 		}
 		return &devices.Device{ID: id, Model: "iPhone 14 Pro", Status: openapi.Enabled}, nil
@@ -319,8 +316,8 @@ func TestDeviceResource_Create_WaitsUntilDeviceVisibleBeforeReturning(t *testing
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected error: %s", resp.Diagnostics.Errors()[0].Detail())
 	}
-	if calls != 3 {
-		t.Errorf("expected 3 GetDevice calls, got %d", calls)
+	if calls != 2 {
+		t.Errorf("expected 2 GetDevice calls, got %d", calls)
 	}
 	if data.Model.ValueString() != "iPhone 14 Pro" {
 		t.Errorf("expected state from the visible device, got model %q", data.Model.ValueString())
@@ -328,7 +325,7 @@ func TestDeviceResource_Create_WaitsUntilDeviceVisibleBeforeReturning(t *testing
 }
 
 func TestDeviceResource_Create_ErrorsWhenDeviceNeverVisible(t *testing.T) {
-	resp, _ := runDeviceCreateWithGet(t, func(ctx context.Context, id string) (*devices.Device, error) {
+	resp, _ := runDeviceCreateWithGet(t, 20*time.Millisecond, func(ctx context.Context, id string) (*devices.Device, error) {
 		return nil, networking.ErrNotFound
 	})
 
@@ -339,7 +336,7 @@ func TestDeviceResource_Create_ErrorsWhenDeviceNeverVisible(t *testing.T) {
 
 func TestDeviceResource_Create_DoesNotRetryNonNotFoundErrors(t *testing.T) {
 	calls := 0
-	resp, _ := runDeviceCreateWithGet(t, func(ctx context.Context, id string) (*devices.Device, error) {
+	resp, _ := runDeviceCreateWithGet(t, time.Second, func(ctx context.Context, id string) (*devices.Device, error) {
 		calls++
 		return nil, errors.New("API unavailable")
 	})
