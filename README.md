@@ -1,8 +1,8 @@
-# Terraform Provider for App Store connect
+# Terraform Provider for App Store Connect
 
-> _This template repository is built on the [Terraform Plugin Framework](https://github.com/hashicorp/terraform-plugin-framework). The template repository built on the [Terraform Plugin SDK](https://github.com/hashicorp/terraform-plugin-sdk) can be found at [terraform-provider-scaffolding](https://github.com/hashicorp/terraform-provider-scaffolding). See [Which SDK Should I Use?](https://developer.hashicorp.com/terraform/plugin/framework-benefits) in the Terraform documentation for additional information._
+This repository is a [Terraform](https://www.terraform.io) provider for managing Apple developer account resources through the [App Store Connect](https://appstoreconnect.apple.com) API.
 
-This repository is a [Terraform](https://www.terraform.io) provider for managing resources in [App Store Connect](https://appstoreconnect.apple.com).
+It aims to cover all of these resources, including users, devices, certificates, profiles and identifiers. Not all of them are implemented yet: see [Usage](#usage) for those that are.
 
 This project is [available on the Terraform Registry](https://registry.terraform.io/providers/Oliver-Binns/appstore/latest).
 
@@ -96,61 +96,30 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 1. Fork the project
 2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+3. Commit your changes (`git commit -m 'feat: add amazing feature'`)
 4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request## Requirements
+5. Open a Pull Request
+
+Pull request titles must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), as they decide the next release version.
+
+### Requirements
 
 - [Terraform](https://developer.hashicorp.com/terraform/downloads) >= 1.0
-- [Go](https://golang.org/doc/install) >= 1.22
+- [Go](https://golang.org/doc/install) >= 1.26
 
-### Building The Provider
-
-1. Clone the repository
-1. Enter the repository directory
-1. Build the provider using the Go `install` command:
+### Developing the provider
 
 ```shell
-go install
+make install    # build the provider and install it in $GOPATH/bin
+make test       # run unit tests
+make lint       # run golangci-lint
+make generate   # update docs
 ```
 
-### Adding Dependencies
+### Acceptance tests
 
-This provider uses [Go modules](https://github.com/golang/go/wiki/Modules).
-Please see the Go documentation for the most up to date information about using Go modules.
-
-To add a new dependency `github.com/author/dependency` to your Terraform provider:
-
-```shell
-go get github.com/author/dependency
-go mod tidy
-```
-
-Then commit the changes to `go.mod` and `go.sum`.
-
-### Using the provider
-
-Fill this in for each provider
-
-### Developing the Provider
-
-If you wish to work on the provider, you'll first need [Go](http://www.golang.org) installed on your machine (see [Requirements](#requirements) above).
-
-To compile the provider, run `go install`. This will build the provider and put the provider binary in the `$GOPATH/bin` directory.
-
-To generate or update documentation, run `make generate`.
-
-In order to run the full suite of Acceptance tests, run `make testacc`.
-
-*Note:* Acceptance tests create real resources, and often cost money to run.
+Acceptance tests create and change resources in a real App Store Connect account. To run them, set `TF_VAR_issuer_id`, `TF_VAR_key_id` and `TF_VAR_private_key`, then run:
 
 ```shell
 make testacc
-```
-
-### Commits
-
-[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) are required for each pull request to ensure that release versioning can be managed automatically.
-Please ensure that you have enabled the Git hooks, so that you don't get caught out!:
-```
-git config core.hooksPath hooks
 ```
