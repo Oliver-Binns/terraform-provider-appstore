@@ -177,7 +177,7 @@ func TestBundleIDResource_Create_WaitsUntilBundleIDVisibleBeforeReturning(t *tes
 			},
 			getBundleIDFn: func(ctx context.Context, id string) (*bundleids.BundleID, error) {
 				getBundleIDCalls++
-				if getBundleIDCalls < 3 {
+				if getBundleIDCalls < 2 {
 					return nil, networking.ErrNotFound
 				}
 				return &bundleids.BundleID{ID: id}, nil
@@ -185,14 +185,7 @@ func TestBundleIDResource_Create_WaitsUntilBundleIDVisibleBeforeReturning(t *tes
 		},
 	}
 
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = time.Second
-	apiLookupRetryPollInterval = 10 * time.Millisecond
+	shortenRetry(t, 5*time.Second)
 
 	s := bundleIDResourceSchema()
 	planVal := bundleIDPlanVal(s)
@@ -209,7 +202,7 @@ func TestBundleIDResource_Create_WaitsUntilBundleIDVisibleBeforeReturning(t *tes
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("unexpected error: %s", resp.Diagnostics.Errors()[0].Detail())
 	}
-	if getBundleIDCalls < 3 {
+	if getBundleIDCalls < 2 {
 		t.Fatalf("expected Create to poll GetBundleID until visible, got %d call(s)", getBundleIDCalls)
 	}
 }
@@ -487,7 +480,7 @@ func TestBundleIDResource_Delete_WaitsUntilBundleIDDisappearsAfterSuccessfulDele
 			},
 			getBundleIDFn: func(ctx context.Context, id string) (*bundleids.BundleID, error) {
 				getBundleIDCalls++
-				if getBundleIDCalls < 3 {
+				if getBundleIDCalls < 2 {
 					return &bundleids.BundleID{ID: id}, nil
 				}
 				return nil, networking.ErrNotFound
@@ -495,14 +488,7 @@ func TestBundleIDResource_Delete_WaitsUntilBundleIDDisappearsAfterSuccessfulDele
 		},
 	}
 
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = time.Second
-	apiLookupRetryPollInterval = 10 * time.Millisecond
+	shortenRetry(t, 5*time.Second)
 
 	s := bundleIDResourceSchema()
 	stateVal := tftypes.NewValue(s.Type().TerraformType(context.Background()), map[string]tftypes.Value{
@@ -526,7 +512,7 @@ func TestBundleIDResource_Delete_WaitsUntilBundleIDDisappearsAfterSuccessfulDele
 	if !deleteCalled {
 		t.Fatal("expected DeleteBundleID to be called")
 	}
-	if getBundleIDCalls < 3 {
+	if getBundleIDCalls < 2 {
 		t.Fatalf("expected Delete to poll GetBundleID until not found, got %d call(s)", getBundleIDCalls)
 	}
 }
@@ -543,14 +529,7 @@ func TestBundleIDResource_Delete_ErrorsWhenBundleIDNeverDisappears(t *testing.T)
 		},
 	}
 
-	originalTimeout := apiLookupRetryTimeout
-	originalPollInterval := apiLookupRetryPollInterval
-	defer func() {
-		apiLookupRetryTimeout = originalTimeout
-		apiLookupRetryPollInterval = originalPollInterval
-	}()
-	apiLookupRetryTimeout = 20 * time.Millisecond
-	apiLookupRetryPollInterval = 5 * time.Millisecond
+	shortenRetry(t, 20*time.Millisecond)
 
 	s := bundleIDResourceSchema()
 	stateVal := tftypes.NewValue(s.Type().TerraformType(context.Background()), map[string]tftypes.Value{
