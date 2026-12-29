@@ -39,7 +39,8 @@ func classifyResourceLookup[T any](lookup func() (*T, error), lastErr *error) fu
 	}
 }
 
-// waitForResource polls lookup until found, replaying its not-found signal on timeout.
+// waitForResource polls lookup until found. On timeout it returns the last not-found
+// error, or the timeout error if there was none, so a nil error means a non-nil resource.
 func waitForResource[T any](ctx context.Context, lookup func() (*T, error)) (*T, error) {
 	var lastErr error
 	stateConf := &retry.StateChangeConf{
@@ -53,7 +54,7 @@ func waitForResource[T any](ctx context.Context, lookup func() (*T, error)) (*T,
 	result, err := stateConf.WaitForStateContext(ctx)
 	if err != nil {
 		var timeoutErr *retry.TimeoutError
-		if errors.As(err, &timeoutErr) {
+		if errors.As(err, &timeoutErr) && lastErr != nil {
 			return nil, lastErr
 		}
 		return nil, err
