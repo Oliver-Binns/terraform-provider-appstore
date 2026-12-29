@@ -105,7 +105,7 @@ Pull request titles must follow [Conventional Commits](https://www.conventionalc
 ### Requirements
 
 - [Terraform](https://developer.hashicorp.com/terraform/downloads) >= 1.0
-- [Go](https://golang.org/doc/install) >= 1.26
+- [Go](https://golang.org/doc/install), using the version in [`go.mod`](go.mod) or later
 
 ### Developing the provider
 
