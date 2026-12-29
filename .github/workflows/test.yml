@@ -5,8 +5,6 @@ name: Tests
 # pushes to main, so we don't double-run the same commit via both triggers.
 on:
   pull_request:
-    paths-ignore:
-      - 'README.md'
   push:
     branches: [ main ]
     paths-ignore:
