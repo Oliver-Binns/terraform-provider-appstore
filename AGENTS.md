@@ -2,7 +2,7 @@
 
 ## About this repository
 
-A Terraform provider for managing App Store Connect users and devices. It is written in Go with the [Terraform Plugin Framework](https://github.com/hashicorp/terraform-plugin-framework).
+A Terraform provider for managing all Apple developer account resources, including users, devices, certificates, profiles and identifiers. Not all of these are implemented yet: see `Resources()` in `internal/provider/provider.go` for those that are. It is written in Go with the [Terraform Plugin Framework](https://github.com/hashicorp/terraform-plugin-framework).
 
 - `internal/provider/`: the provider, its resources and their tests.
 - `internal/provider/retry.go`: shared helpers that wait for API changes to appear.
