@@ -81,9 +81,13 @@ func (r *BundleIDResource) Schema(ctx context.Context, req resource.SchemaReques
 			},
 			"identifier": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The bundle ID identifier string (e.g. `com.example.app`). May only contain letters, numbers, `-` and `.`, optionally ending in `*` for a wildcard App ID. Immutable after creation.",
+				MarkdownDescription: "The bundle ID identifier string (e.g. `com.example.app`). May only contain letters, numbers, `-` and `.`, optionally ending in `*` for a wildcard App ID. Immutable after creation. Bundle IDs are case-insensitive, so changing only the casing does not replace the bundle ID or change the casing registered with Apple.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.RequiresReplaceIf(
+						identifierRequiresReplace,
+						"Changing the identifier, other than its casing, replaces the bundle ID.",
+						"Changing the identifier, other than its casing, replaces the bundle ID.",
+					),
 				},
 			},
 			"platform": schema.StringAttribute{
@@ -102,6 +106,11 @@ func (r *BundleIDResource) Schema(ctx context.Context, req resource.SchemaReques
 			},
 		},
 	}
+}
+
+// Bundle IDs are case-insensitive (see CFBundleIdentifier docs), so a case-only change is the same bundle ID.
+func identifierRequiresReplace(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	resp.RequiresReplace = !strings.EqualFold(req.PlanValue.ValueString(), req.StateValue.ValueString())
 }
 
 func (r *BundleIDResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
@@ -159,7 +168,10 @@ func (r *BundleIDResource) Configure(ctx context.Context, req resource.Configure
 func (r *BundleIDResource) populateState(data *BundleIDResourceModel, bundleID *bundleids.BundleID) {
 	data.ID = types.StringValue(bundleID.ID)
 	data.Name = types.StringValue(bundleID.Name)
-	data.Identifier = types.StringValue(bundleID.Identifier)
+	// Keep the configured casing if Apple's differs, or every plan would show a change.
+	if !strings.EqualFold(data.Identifier.ValueString(), bundleID.Identifier) {
+		data.Identifier = types.StringValue(bundleID.Identifier)
+	}
 	data.Platform = types.StringValue(string(bundleID.Platform))
 	data.SeedID = types.StringValue(bundleID.SeedID)
 }

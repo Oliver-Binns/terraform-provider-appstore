@@ -17,7 +17,7 @@ Manages a bundle ID registered in App Store Connect.
 
 ### Required
 
-- `identifier` (String) The bundle ID identifier string (e.g. `com.example.app`). May only contain letters, numbers, `-` and `.`, optionally ending in `*` for a wildcard App ID. Immutable after creation.
+- `identifier` (String) The bundle ID identifier string (e.g. `com.example.app`). May only contain letters, numbers, `-` and `.`, optionally ending in `*` for a wildcard App ID. Immutable after creation. Bundle IDs are case-insensitive, so changing only the casing does not replace the bundle ID or change the casing registered with Apple.
 - `name` (String) The name of the bundle ID. May only contain letters, numbers, spaces and the characters `.`, `-` and `'`, and must not start or end with a space.
 
 ### Read-Only

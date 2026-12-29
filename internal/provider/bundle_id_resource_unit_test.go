@@ -12,7 +12,9 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/oliver-binns/appstore-go/bundleids"
 	"github.com/oliver-binns/appstore-go/networking"
@@ -873,5 +875,65 @@ func TestBundleIDResource_Read_RemovesResourceWhenNotFound(t *testing.T) {
 	}
 	if !resp.State.Raw.IsNull() {
 		t.Fatal("expected resource to be removed from state")
+	}
+}
+
+func TestBundleIDResource_Identifier_RequiresReplaceIgnoresCase(t *testing.T) {
+	tests := map[string]struct {
+		planned types.String
+		want    bool
+	}{
+		"same":            {types.StringValue("com.Example.MyApp"), false},
+		"only the casing": {types.StringValue("com.example.myapp"), false},
+		"different":       {types.StringValue("com.example.other"), true},
+		"unknown":         {types.StringUnknown(), true},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			s := bundleIDResourceSchema()
+			raw := bundleIDPlanVal(s) // only needs to be non-null, so this counts as an update
+			req := planmodifier.StringRequest{
+				Plan:       tfsdk.Plan{Schema: s, Raw: raw},
+				State:      tfsdk.State{Schema: s, Raw: raw},
+				PlanValue:  tc.planned,
+				StateValue: types.StringValue("com.Example.MyApp"),
+			}
+			resp := &planmodifier.StringResponse{PlanValue: tc.planned}
+
+			identifier, ok := s.Attributes["identifier"].(schema.StringAttribute)
+			if !ok {
+				t.Fatal("expected identifier to be a string attribute")
+			}
+			for _, modifier := range identifier.PlanModifiers {
+				modifier.PlanModifyString(context.Background(), req, resp)
+			}
+
+			if resp.RequiresReplace != tc.want {
+				t.Fatalf("expected RequiresReplace=%v, got %v", tc.want, resp.RequiresReplace)
+			}
+		})
+	}
+}
+
+func TestBundleIDResource_PopulateState_Identifier(t *testing.T) {
+	tests := map[string]struct {
+		current types.String
+		want    string
+	}{
+		"keeps configured casing":         {types.StringValue("com.example.myapp"), "com.example.myapp"},
+		"uses Apple's casing on import":   {types.StringNull(), "com.Example.MyApp"},
+		"picks up a different identifier": {types.StringValue("com.example.other"), "com.Example.MyApp"},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			data := BundleIDResourceModel{Identifier: tc.current}
+			(&BundleIDResource{}).populateState(&data, &bundleids.BundleID{Identifier: "com.Example.MyApp"})
+
+			if got := data.Identifier.ValueString(); got != tc.want {
+				t.Fatalf("expected identifier %q, got %q", tc.want, got)
+			}
+		})
 	}
 }
