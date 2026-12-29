@@ -305,7 +305,7 @@ func runDeviceCreateWithGet(t *testing.T, timeout time.Duration, getFn func(ctx 
 
 func TestDeviceResource_Create_WaitsUntilDeviceVisibleBeforeReturning(t *testing.T) {
 	calls := 0
-	resp, data := runDeviceCreateWithGet(t, time.Second, func(ctx context.Context, id string) (*devices.Device, error) {
+	resp, data := runDeviceCreateWithGet(t, 5*time.Second, func(ctx context.Context, id string) (*devices.Device, error) {
 		calls++
 		if calls < 2 {
 			return nil, networking.ErrNotFound

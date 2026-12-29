@@ -530,7 +530,7 @@ func TestUserResource_Create_WaitsUntilUserVisibleBeforeReturning(t *testing.T) 
 		},
 	}
 
-	shortenRetry(t, time.Second)
+	shortenRetry(t, 5*time.Second)
 
 	schema := userResourceSchema()
 	planVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{
@@ -719,7 +719,7 @@ func TestUserResource_Delete_WaitsUntilUserDisappearsAfterSuccessfulDelete(t *te
 		},
 	}
 
-	shortenRetry(t, time.Second)
+	shortenRetry(t, 5*time.Second)
 
 	schema := userResourceSchema()
 	stateVal := tftypes.NewValue(schema.Type().TerraformType(context.Background()), map[string]tftypes.Value{

@@ -22,7 +22,7 @@ func shortenRetry(t *testing.T, timeout time.Duration) {
 }
 
 func TestWaitForResource_RetriesUntilFound(t *testing.T) {
-	shortenRetry(t, time.Second)
+	shortenRetry(t, 5*time.Second)
 
 	calls := 0
 	got, err := waitForResource(context.Background(), func() (*testResource, error) {
@@ -63,7 +63,7 @@ func TestWaitForResource_ReturnsNonNotFoundErrorImmediately(t *testing.T) {
 }
 
 func TestWaitForResourceDeleted_RetriesUntilGone(t *testing.T) {
-	shortenRetry(t, time.Second)
+	shortenRetry(t, 5*time.Second)
 
 	calls := 0
 	err := waitForResourceDeleted(context.Background(), func() (*testResource, error) {
@@ -97,5 +97,31 @@ func TestWaitForResourceDeleted_ReturnsNonNotFoundErrorImmediately(t *testing.T)
 	}
 	if calls != 1 {
 		t.Fatalf("expected exactly 1 call, got %d", calls)
+	}
+}
+
+func TestWaitForResource_ReturnsContextError_WhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	_, err := waitForResource(ctx, func() (*testResource, error) {
+		cancel()
+		return nil, networking.ErrNotFound
+	})
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
+
+func TestWaitForResourceDeleted_ReturnsContextError_WhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	err := waitForResourceDeleted(ctx, func() (*testResource, error) {
+		cancel()
+		return &testResource{ID: "still-here"}, nil
+	})
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }

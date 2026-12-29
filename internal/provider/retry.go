@@ -15,7 +15,7 @@ var apiLookupRetryTimeout = 30 * time.Second
 // waitForResource polls lookup until it stops reporting not-found.
 func waitForResource[T any](ctx context.Context, lookup func() (*T, error)) (*T, error) {
 	var found *T
-	err := retry.RetryContext(ctx, apiLookupRetryTimeout, func() *retry.RetryError {
+	err := retryLookup(ctx, func() *retry.RetryError {
 		resource, err := lookup()
 		if err != nil {
 			return &retry.RetryError{Err: err, Retryable: errors.Is(err, networking.ErrNotFound)}
@@ -32,7 +32,7 @@ func waitForResource[T any](ctx context.Context, lookup func() (*T, error)) (*T,
 
 // waitForResourceDeleted polls lookup until it reports not-found.
 func waitForResourceDeleted[T any](ctx context.Context, lookup func() (*T, error)) error {
-	return retry.RetryContext(ctx, apiLookupRetryTimeout, func() *retry.RetryError {
+	return retryLookup(ctx, func() *retry.RetryError {
 		_, err := lookup()
 		switch {
 		case err == nil:
@@ -43,4 +43,13 @@ func waitForResourceDeleted[T any](ctx context.Context, lookup func() (*T, error
 			return retry.NonRetryableError(err)
 		}
 	})
+}
+
+// RetryContext prefers the last lookup error, which would hide that the user cancelled.
+func retryLookup(ctx context.Context, lookup retry.RetryFunc) error {
+	err := retry.RetryContext(ctx, apiLookupRetryTimeout, lookup)
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
